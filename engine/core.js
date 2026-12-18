@@ -529,6 +529,7 @@ export class TestManagerCore {
     // raw scan: param names + raw tags + boundary marker count
     const vars = new Map(); // NAME -> Set(files)
     const tags = new Set();
+    const tagMap = new Map(); // yml path -> string[] (GUI: tags of the picked file)
     let boundaryMarkers = 0;
     for (const f of scanYmls) {
       let raw;
@@ -541,12 +542,21 @@ export class TestManagerCore {
         vars.get(name).add(f.path);
       }
       boundaryMarkers += (raw.match(/@boundary/gi) || []).length;
-      // tags: top-level `tags:` block lines `- xxx` (cases + suites)
+      // tags of THIS yml: block style (`tags:` then `- xxx` lines) and inline
+      // flow style (`tags: [a, b]`) — both parse under js-yaml in the processor.
+      const fileTags = new Set();
       const tm = /^tags:[^\n]*\n((?:[ \t]*-[ \t]*\S+[ \t]*\r?\n?)+)/m.exec(raw);
       if (tm) for (const line of tm[1].split(/\r?\n/)) {
         const t = /^\s*-\s*(\S+)/.exec(line);
-        if (t) tags.add(t[1]);
+        if (t) fileTags.add(t[1]);
       }
+      const fm = /^tags:\s*\[([^\]]*)\]/m.exec(raw);
+      if (fm) for (const t of fm[1].split(',')) {
+        const v = t.trim().replace(/^['"]|['"]$/g, '');
+        if (v) fileTags.add(v);
+      }
+      if (fileTags.size) tagMap.set(f.path, [...fileTags].sort());
+      for (const t of fileTags) tags.add(t);
     }
 
     // deployed processor (optional): env values + expanded boundary step count
@@ -594,6 +604,8 @@ export class TestManagerCore {
         suites,
         steps,
         tags: [...tags].sort(),
+        // per-yml tags so the GUI can offer just the picked file's tags
+        tagMap: Object.fromEntries([...tagMap.entries()].sort((a, b) => a[0].localeCompare(b[0]))),
         boundarySteps,
         boundaryMarkers,
         params: [...vars.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([name, set]) => ({

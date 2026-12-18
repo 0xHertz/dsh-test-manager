@@ -53,6 +53,9 @@ window.__ModuleLoader__.load({
       envAny: zh ? '环境：默认' : 'Env: default',
       fileAny: zh ? '文件：全部/默认' : 'File: all/default',
       paramAny: zh ? '插入参数 --set=…' : 'Insert param --set=…',
+      tagFilter: zh ? '标签（来自所选 yml 的 tags，可多选组合）' : 'Tags (from the selected yml’s tags; multi-select composes)',
+      tagAny: zh ? '标签：不过滤' : 'Tags: no filter',
+      tagJoinTip: zh ? '切换组合方式：任一(|) / 全部(,)' : 'Switch join: any (|) / all (,)',
       boundaryBadge: zh ? '边界步骤' : 'boundary steps',
       noCases: zh ? '暂无用例记录。执行测试（GENERATE_REPORT=true）后由报告生成器或 case-recorder.js 写入。' : 'No case records yet. They appear after a run with GENERATE_REPORT=true (report generators / case-recorder.js write the ledger).',
       casesLedgerTip: zh ? '台账来自 reports/<env>/cases.json；点运行行展开步骤。' : 'Ledger source: reports/<env>/cases.json — click a run row to expand.',
@@ -369,16 +372,60 @@ window.__ModuleLoader__.load({
         const keep = msg.trim().split(/\s+/).filter((t) => t && !t.startsWith(key));
         return [...keep, token].join(' ');
       };
-      // selections persist (the select shows what was picked); the placeholder
-      // option clears the selection instead of patching the message
-      const pickFile = (f) => { setSelFile(f); if (!f) return; setMessage((m) => patchArg(m, (f.startsWith('test-suites/') ? '--suite=' : '--file=') + f)); };
-      const pickEnv = (v) => { setSelEnv(v); if (v) setMessage((m) => patchArg(m, `--env=${v}`)); };
+      // choosing the placeholder option ("默认/不过滤") now REMOVES the token
+      // the dropdown had inserted — clearing a dropdown clears what it wrote
+      const dropArg = (msg, ...keys) => msg.trim().split(/\s+/).filter((t) => t && !keys.some((k) => t.startsWith(k))).join(' ');
+      const pickFile = (f) => {
+        setSelFile(f);
+        setMessage((m) => f
+          ? patchArg(m, (f.startsWith('test-suites/') ? '--suite=' : '--file=') + f)
+          : dropArg(m, '--file=', '--suite='));
+      };
+      const pickEnv = (v) => {
+        setSelEnv(v);
+        setMessage((m) => v ? patchArg(m, `--env=${v}`) : dropArg(m, '--env='));
+      };
       const pickParam = (name) => {
+        const prev = selParam;
         setSelParam(name);
-        if (!name) return;
+        if (!name) {
+          if (prev) setMessage((m) => dropArg(m, `--set=${prev}=`));
+          return;
+        }
         const p = ((params && params.params) || []).find((x) => x.name === name);
         const val = p && p.value ? p.value : 'VALUE';
         setMessage((m) => patchArg(m, `--set=${name}=${val}`));
+      };
+      // --tags is a set, not a single token. Selection is DERIVED from the
+      // message text (single source of truth — manual edits stay reflected).
+      // Options come from the picked suite/case file's own tags (core.js
+      // tagMap, parsed from the yml `tags:` arrays); with no file picked or
+      // a non-yml target, offer the whole project union.
+      const allTags = (params && params.tags) || [];
+      const tagSource = selFile && params && params.tagMap && params.tagMap[selFile];
+      const tagOptions = tagSource && tagSource.length ? tagSource : allTags;
+      const tagsToken = /--tags=(\S*)/.exec(message);
+      const tagVal = tagsToken ? tagsToken[1] : '';
+      const selTags = tagVal ? tagVal.split(/[|,]/).filter(Boolean) : [];
+      const tagJoin = tagVal.includes(',') ? ',' : '|';
+      const writeTags = (list, join) => {
+        setMessage((m) => {
+          const tok = list.length ? `--tags=${list.join(join)}` : '';
+          const keep = m.trim().split(/\s+/).filter((t) => t && !t.startsWith('--tags='));
+          return [...keep, tok].filter(Boolean).join(' ');
+        });
+      };
+      const onTagSelect = (e) => {
+        // picker-style select: choosing a tag toggles it in the set, then the
+        // dropdown resets to the placeholder so the next pick works the same.
+        // Re-picking the placeholder clears the whole --tags= token.
+        const t = e.target.value;
+        e.target.value = '';
+        if (!t) {
+          if (selTags.length) writeTags([], tagJoin);
+          return;
+        }
+        writeTags(selTags.includes(t) ? selTags.filter((x) => x !== t) : [...selTags, t], tagJoin);
       };
       const anyRunning = runs.some((r) => r.status === 'running');
       useEffect(() => {
@@ -412,7 +459,13 @@ window.__ModuleLoader__.load({
               h('option', { value: '' }, S.paramAny),
               ((params && params.params) || []).map((x) => h('option', { key: x.name, value: x.name }, x.value ? `${x.name} = ${x.value.slice(0, 24)}` : `${x.name} ?`))),
             prm.error ? h('button', { ...btn({ title: prm.error, onClick: prmReload }) }, '⚠') : null,
-            prm.data && prm.data.boundarySteps ? h('span', { className: 'dtm-chip', title: S.boundaryBadge, style: { alignSelf: 'center' } }, `◈ ${prm.data.boundarySteps}`) : null),
+            prm.data && prm.data.boundarySteps ? h('span', { className: 'dtm-chip', title: S.boundaryBadge, style: { alignSelf: 'center' } }, `◈ ${prm.data.boundarySteps}`) : null,
+            // tag filter: dropdown of the selected yml's tags (choosing one
+            // toggles it into --tags=; pick several for a combined filter).
+            // Falls back to the project-wide tag union when no yml is picked.
+            h('select', { ...selx({ title: tagSource ? S.tagFilter : S.tagAny, value: '', onChange: onTagSelect }) },
+              h('option', { value: '' }, selTags.length ? `tags: ${selTags.join(tagJoin)}` : S.tagAny),
+              tagOptions.map((t) => h('option', { key: t, value: t }, (selTags.includes(t) ? '✓ ' : '') + t)))),
           h('div', { className: 'dtm-toolbar' },
             h('input', { ...inp({ style: { flex: '1 1 240px' } }), placeholder: S.message, value: message,
               onChange: (e) => setMessage(e.target.value), onKeyDown: (e) => { if (e.key === 'Enter' && !busy) start(); } }),

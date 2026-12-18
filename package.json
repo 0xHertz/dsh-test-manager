@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-test-manager",
-  "version": "1.6.0",
+  "version": "1.6.3",
   "private": true,
   "type": "module",
   "exports": {
