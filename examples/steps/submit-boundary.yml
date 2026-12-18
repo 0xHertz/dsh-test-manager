@@ -1,0 +1,12 @@
+# 对象形式的边界步骤库（适合复用；{{FIELD}} 由调用方传参，{{VALUE}} 是扇出占位符）
+# 用法：- include: "submit-boundary"
+#       parameters: { FIELD: "coupon code" }
+description: 对指定字段做边界/错误输入扇出（对象标记语法）
+parameters:
+  - name: FIELD
+    default: "input"
+steps:
+  - boundary: "Clear {{FIELD}} field, type {{VALUE}} and submit"
+    cases: [empty, special, xss, sql, emoji]
+    maxlen: 128
+    expect: "系统拒绝非法输入并给出明确提示"

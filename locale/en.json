@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Test manager",
+    "description": "Sidebar panel that manages multiple YAML test projects: init framework files, edit test data in the GUI, run tests as AI sessions, view HTML reports.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,4 @@
+- insert:
+    - id: dsh-test-manager
+      name: '@local/dsh-test-manager'
+      config: {}

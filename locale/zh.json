@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "测试管理",
+    "description": "侧边栏面板：管理多个 YAML 测试项目——初始化框架文件、在线编辑用例、以 AI 会话执行测试、查看 HTML 报告。",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,13 @@
+# 边界/错误输入自动扇出示例
+# 无需手工写每条边界输入：步骤里打 @boundary 标记，
+# 执行时 yaml-test-processor 自动展开为多组「输入 + 验证」步骤。
+# 可选用例：empty,spaces,long,special,xss,sql,emoji,number,email
+tags:
+  - boundary
+  - login
+steps:
+  - "Open {{BASE_URL}} page"
+  # 全部默认用例（约 9 条）：
+  - "Clear username field, type @boundary and click login"
+  # 只测指定用例 + 自定义期望：
+  - "Clear password field, type @boundary(cases=empty,long; maxlen=128; expect=提示 密码错误) and click login"
